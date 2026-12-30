@@ -4,6 +4,7 @@ class WorkLog {
   final String id;
   final String ownerId;
   final String workerId;
+  final String? siteId;
   final String workDate; // YYYY-MM-DD (start date)
   final DateTime startDateTime;
   final DateTime? endDateTime;
@@ -22,6 +23,7 @@ class WorkLog {
     required this.id,
     required this.ownerId,
     required this.workerId,
+    this.siteId,
     required this.workDate,
     required this.startDateTime,
     this.endDateTime,
@@ -45,6 +47,8 @@ class WorkLog {
     String? id,
     String? ownerId,
     String? workerId,
+    String? siteId,
+    bool clearSiteId = false,
     String? workDate,
     DateTime? startDateTime,
     DateTime? endDateTime,
@@ -71,6 +75,7 @@ class WorkLog {
       id: id ?? this.id,
       ownerId: ownerId ?? this.ownerId,
       workerId: workerId ?? this.workerId,
+      siteId: clearSiteId ? null : (siteId ?? this.siteId),
       workDate: workDate ?? this.workDate,
       startDateTime: newStart,
       endDateTime: newEnd,
@@ -92,6 +97,7 @@ class WorkLog {
       'id': id,
       'owner_id': ownerId,
       'worker_id': workerId,
+      'site_id': siteId,
       'work_date': workDate,
       'start_datetime': startDateTime.toIso8601String(),
       'end_datetime': endDateTime?.toIso8601String(),
@@ -118,6 +124,7 @@ class WorkLog {
       id: map['id'] as String,
       ownerId: map['owner_id'] as String,
       workerId: map['worker_id'] as String,
+      siteId: map['site_id'] as String?,
       workDate: map['work_date'] as String,
       startDateTime: start,
       endDateTime: end,
@@ -141,6 +148,7 @@ class WorkLog {
       'id': id,
       'ownerId': ownerId,
       'workerId': workerId,
+      'siteId': siteId,
       'workDate': workDate,
       'startDateTime': startDateTime.toIso8601String(),
       'endDateTime': endDateTime?.toIso8601String(),
@@ -164,6 +172,7 @@ class WorkLog {
       id: json['id'] as String,
       ownerId: json['ownerId'] as String,
       workerId: json['workerId'] as String,
+      siteId: json['siteId'] as String?,
       workDate: json['workDate'] as String,
       startDateTime: start,
       endDateTime: end,

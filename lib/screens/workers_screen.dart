@@ -8,12 +8,31 @@ import 'package:provider/provider.dart';
 
 import '../core/theme.dart';
 import '../core/time_utils.dart';
+import '../models/site.dart';
 import '../models/worker.dart';
 import '../providers/app_provider.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/glass_widgets.dart';
 import '../widgets/worker_avatar.dart';
+import 'site_detail_screen.dart';
+import 'site_form_sheet.dart';
 import 'worker_profile_screen.dart';
 
+/// Public helper so SiteDetailScreen can register a new worker inline if needed.
+Future<Worker?> showWorkerFormSheet(BuildContext context, {Worker? existing}) {
+  return showGlassModalSheet<Worker>(
+    context: context,
+    builder: (_) => _WorkerFormSheet(existing: existing),
+  );
+}
+
+enum _RecordsSegment { sites, workers }
+
+/// Main **السجل (Records)** screen.
+///
+/// Houses the Sites / Workplaces list (default) and the registered Workers directory.
+/// The app's SINGLE floating (+) button lives ONLY on this screen and is strictly
+/// dedicated to adding a new Site (`إضافة موقع جديد`).
 class WorkersScreen extends StatefulWidget {
   const WorkersScreen({super.key});
 
@@ -24,6 +43,7 @@ class WorkersScreen extends StatefulWidget {
 class _WorkersScreenState extends State<WorkersScreen> {
   final TextEditingController _searchCtrl = TextEditingController();
   String _query = '';
+  _RecordsSegment _segment = _RecordsSegment.sites;
 
   @override
   void dispose() {
@@ -31,32 +51,42 @@ class _WorkersScreenState extends State<WorkersScreen> {
     super.dispose();
   }
 
-  Future<void> _showWorkerForm({Worker? existing}) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => _WorkerFormSheet(existing: existing),
-    );
-  }
-
-  Future<void> _confirmDelete(Worker worker) async {
+  Future<void> _confirmDeleteSite(Site site) async {
     final provider = context.read<AppProvider>();
     final s = provider.s;
-    final ok = await showDialog<bool>(
+    final ok = await showGlassDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(s.delete),
-        content: Text('${worker.name}\n\n${s.deleteWorkerConfirm}'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.cancel)),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: MeqatColors.danger),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(s.delete),
-          ),
-        ],
-      ),
+      title: Text(s.delete),
+      content: Text('${site.name}\n\n${s.deleteSiteConfirm}'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(s.cancel)),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: MeqatColors.danger),
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(s.delete),
+        ),
+      ],
+    );
+    if (ok == true) {
+      await provider.deleteSite(site.id);
+    }
+  }
+
+  Future<void> _confirmDeleteWorker(Worker worker) async {
+    final provider = context.read<AppProvider>();
+    final s = provider.s;
+    final ok = await showGlassDialog<bool>(
+      context: context,
+      title: Text(s.delete),
+      content: Text('${worker.name}\n\n${s.deleteWorkerConfirm}'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(s.cancel)),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: MeqatColors.danger),
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(s.delete),
+        ),
+      ],
     );
     if (ok == true) {
       await provider.deleteWorker(worker.id);
@@ -69,214 +99,548 @@ class _WorkersScreenState extends State<WorkersScreen> {
     final s = provider.s;
     final isAr = provider.isAr;
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     final q = _query.trim().toLowerCase();
-    final filtered = q.isEmpty
+    final filteredSites = q.isEmpty
+        ? provider.sites
+        : provider.sites
+            .where((site) =>
+                site.name.toLowerCase().contains(q) ||
+                site.siteNumber.toLowerCase().contains(q))
+            .toList();
+
+    final filteredWorkers = q.isEmpty
         ? provider.workers
         : provider.workers.where((w) => w.name.toLowerCase().contains(q)).toList();
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text('${s.workersTitle} (${provider.workers.length})'),
+      backgroundColor: Colors.transparent,
+      appBar: GlassAppBar(
+        title: Text(
+          _segment == _RecordsSegment.sites
+              ? '${s.recordsTitle} (${provider.sites.length})'
+              : '${s.recordsTitle} • ${s.workersDirectoryTab} (${provider.workers.length})',
+        ),
       ),
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-            child: TextField(
-              controller: _searchCtrl,
-              onChanged: (v) => setState(() => _query = v),
-              decoration: InputDecoration(
-                hintText: s.searchWorkerHint,
-                prefixIcon: const Icon(Icons.search_rounded),
-                suffixIcon: q.isEmpty
-                    ? null
-                    : IconButton(
-                        icon: const Icon(Icons.close_rounded),
-                        onPressed: () {
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+            child: Column(
+              children: [
+                // Frosted Glass segmented switcher: المواقع | العمال المسجلون
+                GlassCard(
+                  borderRadius: 18,
+                  padding: const EdgeInsets.all(4),
+                  child: Row(
+                    children: [
+                      _segmentButton(
+                        active: _segment == _RecordsSegment.sites,
+                        icon: Icons.home_work_outlined,
+                        label: '${s.sitesTab} (${provider.sites.length})',
+                        onTap: () => setState(() {
+                          _segment = _RecordsSegment.sites;
                           _searchCtrl.clear();
-                          setState(() => _query = '');
-                        },
+                          _query = '';
+                        }),
+                        theme: theme,
+                        isDark: isDark,
                       ),
-              ),
+                      const SizedBox(width: 4),
+                      _segmentButton(
+                        active: _segment == _RecordsSegment.workers,
+                        icon: Icons.groups_outlined,
+                        label: '${s.workersDirectoryTab} (${provider.workers.length})',
+                        onTap: () => setState(() {
+                          _segment = _RecordsSegment.workers;
+                          _searchCtrl.clear();
+                          _query = '';
+                        }),
+                        theme: theme,
+                        isDark: isDark,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+
+                // Search input
+                TextField(
+                  controller: _searchCtrl,
+                  onChanged: (v) => setState(() => _query = v),
+                  decoration: InputDecoration(
+                    hintText: _segment == _RecordsSegment.sites
+                        ? s.searchSiteHint
+                        : s.searchWorkerHint,
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    suffixIcon: q.isEmpty
+                        ? null
+                        : IconButton(
+                            icon: const Icon(Icons.close_rounded),
+                            onPressed: () {
+                              _searchCtrl.clear();
+                              setState(() => _query = '');
+                            },
+                          ),
+                  ),
+                ),
+
+                // Inline (non-floating) Add Worker button when browsing Workers directory
+                if (_segment == _RecordsSegment.workers) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () => showWorkerFormSheet(context),
+                      icon: const Icon(Icons.person_add_alt_1_rounded, size: 19),
+                      label: Text(s.addWorker),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
-          Expanded(
-            child: filtered.isEmpty
-                ? EmptyState(
-                    icon: Icons.person_add_alt_1_rounded,
-                    title: q.isEmpty
-                        ? s.noWorkersYet
-                        : s.tr('لا يوجد عامل بهذا الاسم', 'No matching worker'),
-                    subtitle: q.isEmpty ? s.noWorkersSubtitle : null,
-                    actionLabel: q.isEmpty ? s.addWorker : null,
-                    onAction: q.isEmpty ? () => _showWorkerForm() : null,
-                  )
-                : ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
-                    itemCount: filtered.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 10),
-                    itemBuilder: (_, idx) {
-                      final worker = filtered[idx];
-                      final stats = provider.statsForWorker(worker);
 
-                      return Card(
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  WorkerProfileScreen(workerId: worker.id),
-                            ),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(14),
-                            child: Column(
-                              children: [
-                                Row(
-                                  children: [
-                                    WorkerAvatar(
-                                      name: worker.name,
-                                      photoPath: worker.photoPath,
-                                      radius: 26,
-                                      showActiveDot: stats.activeShiftsCount > 0,
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            worker.name,
-                                            style: theme.textTheme.titleMedium?.copyWith(
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                          if (worker.role != null &&
-                                              worker.role!.isNotEmpty)
-                                            Text(
-                                              worker.role!,
-                                              style: theme.textTheme.bodySmall?.copyWith(
-                                                color: theme.colorScheme.onSurface
-                                                    .withValues(alpha: 0.65),
-                                              ),
-                                            )
-                                          else if (stats.activeShiftsCount > 0)
-                                            Text(
-                                              s.activeShiftBanner,
-                                              style: const TextStyle(
-                                                fontSize: 12,
-                                                color: MeqatColors.accent,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                        ],
-                                      ),
-                                    ),
-                                    PopupMenuButton<String>(
-                                      onSelected: (value) {
-                                        if (value == 'edit') {
-                                          _showWorkerForm(existing: worker);
-                                        } else if (value == 'delete') {
-                                          _confirmDelete(worker);
-                                        }
-                                      },
-                                      itemBuilder: (_) => [
-                                        PopupMenuItem(
-                                          value: 'edit',
-                                          child: Row(
-                                            children: [
-                                              const Icon(Icons.edit_outlined, size: 18),
-                                              const SizedBox(width: 8),
-                                              Text(s.edit),
-                                            ],
-                                          ),
-                                        ),
-                                        PopupMenuItem(
-                                          value: 'delete',
-                                          child: Row(
-                                            children: [
-                                              const Icon(Icons.delete_outline_rounded,
-                                                  size: 18, color: MeqatColors.danger),
-                                              const SizedBox(width: 8),
-                                              Text(s.delete,
-                                                  style: const TextStyle(
-                                                      color: MeqatColors.danger)),
-                                            ],
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 12),
-                                Row(
-                                  children: [
-                                    _miniStat(
-                                      theme,
-                                      s.totalHours,
-                                      TimeUtils.formatDuration(
-                                        stats.totalWorkMinutes,
-                                        isArabic: isAr,
-                                        compact: true,
-                                      ),
-                                      theme.colorScheme.primary,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    _miniStat(
-                                      theme,
-                                      s.totalDeductions,
-                                      TimeUtils.formatDuration(
-                                        stats.totalDeductionMinutes,
-                                        isArabic: isAr,
-                                        compact: true,
-                                      ),
-                                      MeqatColors.danger,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    _miniStat(
-                                      theme,
-                                      s.tr('الصافي', 'Net'),
-                                      TimeUtils.formatDuration(
-                                        stats.netMinutes,
-                                        isArabic: isAr,
-                                        compact: true,
-                                      ),
-                                      MeqatColors.success,
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
+          Expanded(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 240),
+              child: _segment == _RecordsSegment.sites
+                  ? _buildSitesList(context, provider, filteredSites, q, isAr, theme)
+                  : _buildWorkersList(context, provider, filteredWorkers, q, isAr, theme),
+            ),
           ),
         ],
       ),
-      // Prominent circular floating (+) button as requested
-      floatingActionButton: SizedBox(
-        width: 60,
-        height: 60,
-        child: FloatingActionButton(
-          heroTag: 'add_worker_fab',
-          tooltip: s.addWorker,
-          onPressed: () => _showWorkerForm(),
-          child: const Icon(Icons.add_rounded, size: 32),
+      // The ONLY floating (+) button in the entire app — dedicated solely to adding a new Site!
+      floatingActionButton: Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: GlassFloatingButton(
+          tooltip: s.addSite,
+          onPressed: () => showSiteFormSheet(context),
         ),
       ),
     );
   }
 
+  Widget _segmentButton({
+    required bool active,
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+    required ThemeData theme,
+    required bool isDark,
+  }) {
+    final activeColor = theme.colorScheme.primary;
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            color: active
+                ? activeColor.withValues(alpha: isDark ? 0.24 : 0.16)
+                : Colors.transparent,
+            border: active
+                ? Border.all(
+                    color: activeColor.withValues(alpha: isDark ? 0.36 : 0.22),
+                  )
+                : null,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 17,
+                color: active
+                    ? activeColor
+                    : theme.colorScheme.onSurface.withValues(alpha: 0.65),
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                    color: active
+                        ? activeColor
+                        : theme.colorScheme.onSurface.withValues(alpha: 0.72),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSitesList(
+    BuildContext context,
+    AppProvider provider,
+    List<Site> sites,
+    String q,
+    bool isAr,
+    ThemeData theme,
+  ) {
+    final s = provider.s;
+    if (sites.isEmpty) {
+      return EmptyState(
+        key: const ValueKey('sites_empty'),
+        icon: Icons.home_work_outlined,
+        title: q.isEmpty
+            ? s.noSitesYet
+            : s.tr('لا يوجد موقع مطابق', 'No matching site'),
+        subtitle: q.isEmpty ? s.noSitesSubtitle : null,
+      );
+    }
+
+    return ListView.separated(
+      key: const ValueKey('sites_list'),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 170),
+      itemCount: sites.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 12),
+      itemBuilder: (_, idx) {
+        final site = sites[idx];
+        final stats = provider.statsForSite(site);
+        final hasPhoto = site.photoPath != null &&
+            site.photoPath!.isNotEmpty &&
+            File(site.photoPath!).existsSync();
+
+        return GlassCard(
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => SiteDetailScreen(siteId: site.id)),
+          ),
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  // Site thumbnail or frosted building icon
+                  Container(
+                    width: 60,
+                    height: 60,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      color: theme.colorScheme.primary.withValues(alpha: 0.14),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.35),
+                        width: 1,
+                      ),
+                      image: hasPhoto
+                          ? DecorationImage(
+                              image: FileImage(File(site.photoPath!)),
+                              fit: BoxFit.cover,
+                            )
+                          : null,
+                    ),
+                    child: hasPhoto
+                        ? null
+                        : Icon(
+                            Icons.home_work_rounded,
+                            color: theme.colorScheme.primary,
+                            size: 28,
+                          ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            if (site.siteNumber.isNotEmpty) ...[
+                              GlassPill(
+                                color: MeqatColors.accent,
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 2),
+                                borderRadius: 10,
+                                child: Text(
+                                  '#${site.siteNumber}',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: theme.brightness == Brightness.dark
+                                        ? MeqatColors.accent
+                                        : const Color(0xFF9C6908),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                            ],
+                            if (stats.activeShiftsCount > 0)
+                              Container(
+                                width: 8,
+                                height: 8,
+                                decoration: const BoxDecoration(
+                                  color: MeqatColors.success,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          site.name,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${s.tr("العمال", "Workers")}: ${stats.workersCount}  •  ${stats.totalShiftsCount} ${s.shiftsCount}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurface.withValues(alpha: 0.68),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  PopupMenuButton<String>(
+                    onSelected: (value) {
+                      if (value == 'edit') {
+                        showSiteFormSheet(context, existing: site);
+                      } else if (value == 'delete') {
+                        _confirmDeleteSite(site);
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      PopupMenuItem(
+                        value: 'edit',
+                        child: Row(
+                          children: [
+                            const Icon(Icons.edit_outlined, size: 18),
+                            const SizedBox(width: 8),
+                            Text(s.edit),
+                          ],
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Row(
+                          children: [
+                            const Icon(Icons.delete_outline_rounded,
+                                size: 18, color: MeqatColors.danger),
+                            const SizedBox(width: 8),
+                            Text(s.delete,
+                                style: const TextStyle(color: MeqatColors.danger)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  _miniStat(
+                    theme,
+                    s.tr('العمال', 'Workers'),
+                    '${stats.workersCount}',
+                    MeqatColors.info,
+                  ),
+                  const SizedBox(width: 8),
+                  _miniStat(
+                    theme,
+                    s.totalHours,
+                    TimeUtils.formatDuration(
+                      stats.totalWorkMinutes,
+                      isArabic: isAr,
+                      compact: true,
+                    ),
+                    theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: 8),
+                  _miniStat(
+                    theme,
+                    s.workDays,
+                    '${stats.totalWorkDays}',
+                    MeqatColors.accent,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildWorkersList(
+    BuildContext context,
+    AppProvider provider,
+    List<Worker> workers,
+    String q,
+    bool isAr,
+    ThemeData theme,
+  ) {
+    final s = provider.s;
+    if (workers.isEmpty) {
+      return EmptyState(
+        key: const ValueKey('workers_empty'),
+        icon: Icons.person_add_alt_1_rounded,
+        title: q.isEmpty
+            ? s.noWorkersYet
+            : s.tr('لا يوجد عامل بهذا الاسم', 'No matching worker'),
+        subtitle: q.isEmpty ? s.noWorkersSubtitle : null,
+      );
+    }
+
+    return ListView.separated(
+      key: const ValueKey('workers_list'),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 170),
+      itemCount: workers.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 12),
+      itemBuilder: (_, idx) {
+        final worker = workers[idx];
+        final stats = provider.statsForWorker(worker);
+
+        return GlassCard(
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => WorkerProfileScreen(workerId: worker.id),
+            ),
+          ),
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  WorkerAvatar(
+                    name: worker.name,
+                    photoPath: worker.photoPath,
+                    radius: 26,
+                    showActiveDot: stats.activeShiftsCount > 0,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          worker.name,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        if (worker.role != null && worker.role!.isNotEmpty)
+                          Text(
+                            worker.role!,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurface.withValues(alpha: 0.68),
+                            ),
+                          )
+                        else if (stats.activeShiftsCount > 0)
+                          Text(
+                            s.activeShiftBanner,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: MeqatColors.accent,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  PopupMenuButton<String>(
+                    onSelected: (value) {
+                      if (value == 'edit') {
+                        showWorkerFormSheet(context, existing: worker);
+                      } else if (value == 'delete') {
+                        _confirmDeleteWorker(worker);
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      PopupMenuItem(
+                        value: 'edit',
+                        child: Row(
+                          children: [
+                            const Icon(Icons.edit_outlined, size: 18),
+                            const SizedBox(width: 8),
+                            Text(s.edit),
+                          ],
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Row(
+                          children: [
+                            const Icon(Icons.delete_outline_rounded,
+                                size: 18, color: MeqatColors.danger),
+                            const SizedBox(width: 8),
+                            Text(s.delete,
+                                style: const TextStyle(color: MeqatColors.danger)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  _miniStat(
+                    theme,
+                    s.totalHours,
+                    TimeUtils.formatDuration(
+                      stats.totalWorkMinutes,
+                      isArabic: isAr,
+                      compact: true,
+                    ),
+                    theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: 8),
+                  _miniStat(
+                    theme,
+                    s.totalDeductions,
+                    TimeUtils.formatDuration(
+                      stats.totalDeductionMinutes,
+                      isArabic: isAr,
+                      compact: true,
+                    ),
+                    MeqatColors.danger,
+                  ),
+                  const SizedBox(width: 8),
+                  _miniStat(
+                    theme,
+                    s.tr('الصافي', 'Net'),
+                    TimeUtils.formatDuration(
+                      stats.netMinutes,
+                      isArabic: isAr,
+                      compact: true,
+                    ),
+                    MeqatColors.success,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Widget _miniStat(ThemeData theme, String label, String value, Color color) {
+    final isDark = theme.brightness == Brightness.dark;
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 8),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(10),
+          color: color.withValues(alpha: isDark ? 0.16 : 0.09),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: color.withValues(alpha: isDark ? 0.28 : 0.16),
+            width: 0.8,
+          ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -287,7 +651,7 @@ class _WorkersScreenState extends State<WorkersScreen> {
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodySmall?.copyWith(
                 fontSize: 10.5,
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.68),
               ),
             ),
             Text(
@@ -357,7 +721,6 @@ class _WorkerFormSheetState extends State<_WorkerFormSheet> {
       );
       if (picked == null) return;
 
-      // Copy into permanent app documents dir so it persists across cache clears.
       final docs = await getApplicationDocumentsDirectory();
       final avatarDir = Directory(p.join(docs.path, 'worker_photos'));
       await avatarDir.create(recursive: true);
@@ -385,39 +748,39 @@ class _WorkerFormSheetState extends State<_WorkerFormSheet> {
     final rate = double.tryParse(_rateCtrl.text.trim()) ?? 0;
 
     if (widget.existing == null) {
-      await provider.addWorker(
+      final created = await provider.addWorker(
         name: _nameCtrl.text,
         phone: _phoneCtrl.text,
         role: _roleCtrl.text,
         photoPath: _photoPath,
         hourlyRate: rate,
       );
+      if (mounted) Navigator.pop(context, created);
     } else {
-      await provider.updateWorker(
-        widget.existing!.copyWith(
-          name: _nameCtrl.text,
-          phone: _phoneCtrl.text.trim().isEmpty ? null : _phoneCtrl.text.trim(),
-          clearPhone: _phoneCtrl.text.trim().isEmpty,
-          role: _roleCtrl.text.trim().isEmpty ? null : _roleCtrl.text.trim(),
-          clearRole: _roleCtrl.text.trim().isEmpty,
-          photoPath: _photoPath,
-          clearPhotoPath: _photoPath == null,
-          hourlyRate: rate,
-        ),
+      final updated = widget.existing!.copyWith(
+        name: _nameCtrl.text,
+        phone: _phoneCtrl.text.trim().isEmpty ? null : _phoneCtrl.text.trim(),
+        clearPhone: _phoneCtrl.text.trim().isEmpty,
+        role: _roleCtrl.text.trim().isEmpty ? null : _roleCtrl.text.trim(),
+        clearRole: _roleCtrl.text.trim().isEmpty,
+        photoPath: _photoPath,
+        clearPhotoPath: _photoPath == null,
+        hourlyRate: rate,
       );
+      await provider.updateWorker(updated);
+      if (mounted) Navigator.pop(context, updated);
     }
-
-    if (mounted) Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
     final s = provider.s;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 16, 20, 20 + bottomInset),
+      padding: EdgeInsets.fromLTRB(20, 14, 20, 22 + bottomInset),
       child: SingleChildScrollView(
         child: Form(
           key: _formKey,
@@ -427,10 +790,10 @@ class _WorkerFormSheetState extends State<_WorkerFormSheet> {
             children: [
               Center(
                 child: Container(
-                  width: 42,
+                  width: 44,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: Colors.grey.withValues(alpha: 0.4),
+                    color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.25),
                     borderRadius: BorderRadius.circular(10),
                   ),
                 ),
@@ -442,9 +805,8 @@ class _WorkerFormSheetState extends State<_WorkerFormSheet> {
                       fontWeight: FontWeight.w700,
                     ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
 
-              // Avatar picker
               Center(
                 child: Column(
                   children: [
@@ -453,7 +815,7 @@ class _WorkerFormSheetState extends State<_WorkerFormSheet> {
                       child: Stack(
                         children: [
                           WorkerAvatar(
-                            name: _nameCtrl.text.isEmpty ? 'ع' : _nameCtrl.text,
+                            name: _nameCtrl.text.isEmpty ? 'س' : _nameCtrl.text,
                             photoPath: _photoPath,
                             radius: 42,
                           ),

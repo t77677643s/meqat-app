@@ -6,6 +6,7 @@ import '../core/time_utils.dart';
 import '../models/work_log.dart';
 import '../providers/app_provider.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/glass_widgets.dart';
 import '../widgets/meqat_logo.dart';
 import '../widgets/stat_card.dart';
 import '../widgets/work_log_card.dart';
@@ -40,8 +41,7 @@ class _HomeScreenState extends State<HomeScreen> {
       case DashboardPeriod.daily:
         return (today, today);
       case DashboardPeriod.weekly:
-        final start = today.subtract(const Duration(days: 6));
-        return (start, today);
+        return (today.subtract(const Duration(days: 6)), today);
       case DashboardPeriod.monthly:
         return (DateTime(now.year, now.month, 1), today);
       case DashboardPeriod.yearly:
@@ -54,24 +54,20 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _confirmDeleteLog(BuildContext context, WorkLog log) async {
     final provider = context.read<AppProvider>();
     final s = provider.s;
-    final ok = await showDialog<bool>(
+    final ok = await showGlassDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(s.delete),
-        content: Text(s.deleteWorkConfirm),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.cancel)),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: MeqatColors.danger),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(s.delete),
-          ),
-        ],
-      ),
+      title: Text(s.delete),
+      content: Text(s.deleteWorkConfirm),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(s.cancel)),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: MeqatColors.danger),
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(s.delete),
+        ),
+      ],
     );
-    if (ok == true) {
-      await provider.deleteWorkLog(log.id);
-    }
+    if (ok == true) await provider.deleteWorkLog(log.id);
   }
 
   @override
@@ -80,7 +76,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final s = provider.s;
     final isAr = provider.isAr;
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     final (from, to) = _dateRange(_period);
     final summary = provider.buildReport(from: from, to: to);
@@ -96,39 +91,44 @@ class _HomeScreenState extends State<HomeScreen> {
     final recentLogs = summary.logs.take(8).toList();
 
     return Scaffold(
-      appBar: AppBar(
+      backgroundColor: Colors.transparent,
+      appBar: GlassAppBar(
         title: MeqatLogo(
           size: 36,
-          borderRadius: 10,
+          borderRadius: 11,
           showText: true,
           isArabic: isAr,
         ),
         actions: [
-          // Connection / sync status chip
           Padding(
-            padding: const EdgeInsetsDirectional.only(end: 12),
-            child: Chip(
-              visualDensity: VisualDensity.compact,
-              side: BorderSide.none,
-              backgroundColor: provider.isSignedInWithGoogle
-                  ? (provider.isOnline
-                      ? MeqatColors.success.withValues(alpha: 0.14)
-                      : MeqatColors.accent.withValues(alpha: 0.16))
-                  : theme.colorScheme.surfaceContainerHighest,
-              avatar: Icon(
-                provider.isSignedInWithGoogle
-                    ? (provider.isOnline ? Icons.cloud_done_rounded : Icons.cloud_off_rounded)
-                    : Icons.smartphone_rounded,
-                size: 15,
-                color: provider.isSignedInWithGoogle
-                    ? (provider.isOnline ? MeqatColors.success : MeqatColors.accent)
-                    : theme.colorScheme.primary,
-              ),
-              label: Text(
-                provider.isSignedInWithGoogle
-                    ? (provider.isOnline ? s.cloudAccount : s.tr('غير متصل', 'Offline'))
-                    : s.guestMode,
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+            padding: const EdgeInsetsDirectional.only(end: 14),
+            child: GlassPill(
+              color: provider.isSignedInWithGoogle
+                  ? (provider.isOnline ? MeqatColors.success : MeqatColors.accent)
+                  : theme.colorScheme.primary,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    provider.isSignedInWithGoogle
+                        ? (provider.isOnline
+                            ? Icons.cloud_done_rounded
+                            : Icons.cloud_off_rounded)
+                        : Icons.smartphone_rounded,
+                    size: 14,
+                    color: provider.isSignedInWithGoogle
+                        ? (provider.isOnline ? MeqatColors.success : MeqatColors.accent)
+                        : theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    provider.isSignedInWithGoogle
+                        ? (provider.isOnline ? s.cloudAccount : s.tr('غير متصل', 'Offline'))
+                        : s.guestMode,
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                  ),
+                ],
               ),
             ),
           ),
@@ -142,9 +142,9 @@ class _HomeScreenState extends State<HomeScreen> {
           }
         },
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 108),
           children: [
-            // Search worker box
+            // Search worker glass input
             TextField(
               controller: _searchCtrl,
               onChanged: (v) => setState(() => _searchQuery = v),
@@ -178,23 +178,36 @@ class _HomeScreenState extends State<HomeScreen> {
                   final stats = provider.statsForWorker(w);
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 8),
-                    child: Card(
-                      child: ListTile(
-                        leading: WorkerAvatar(
-                          name: w.name,
-                          photoPath: w.photoPath,
-                          showActiveDot: stats.activeShiftsCount > 0,
+                    child: GlassCard(
+                      borderRadius: 18,
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => WorkerProfileScreen(workerId: w.id),
                         ),
-                        title: Text(w.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: Text(
-                          '${s.netHours}: ${TimeUtils.formatDuration(stats.netMinutes, isArabic: isAr, compact: true)}',
-                        ),
-                        trailing: const Icon(Icons.chevron_right_rounded),
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => WorkerProfileScreen(workerId: w.id),
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      child: Row(
+                        children: [
+                          WorkerAvatar(
+                            name: w.name,
+                            photoPath: w.photoPath,
+                            showActiveDot: stats.activeShiftsCount > 0,
                           ),
-                        ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(w.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                                Text(
+                                  '${s.netHours}: ${TimeUtils.formatDuration(stats.netMinutes, isArabic: isAr, compact: true)}',
+                                  style: theme.textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.chevron_right_rounded),
+                        ],
                       ),
                     ),
                   );
@@ -219,19 +232,9 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 14),
 
-            // Net hours hero banner
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topRight,
-                  end: Alignment.bottomLeft,
-                  colors: isDark
-                      ? [const Color(0xFF103838), const Color(0xFF0A2124)]
-                      : [MeqatColors.primary, MeqatColors.primaryDark],
-                ),
-                borderRadius: BorderRadius.circular(22),
-              ),
+            // Net Hours Liquid-Glass Hero Banner
+            GlassHeroCard(
+              padding: const EdgeInsets.all(20),
               child: Row(
                 children: [
                   Expanded(
@@ -255,7 +258,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 10),
                         Wrap(
                           spacing: 12,
                           runSpacing: 4,
@@ -268,11 +271,19 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                             ),
                             Text(
-                              '${s.workDays}: ${summary.totalWorkDays}',
+                              '${s.totalSites}: ${provider.sites.length}',
                               style: const TextStyle(
                                 color: MeqatColors.accent,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              '${s.workDays}: ${summary.totalWorkDays}',
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.88),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ],
@@ -281,11 +292,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   Container(
-                    width: 58,
-                    height: 58,
+                    width: 60,
+                    height: 60,
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.25),
+                      ),
                     ),
                     child: const Icon(
                       Icons.av_timer_rounded,
@@ -298,7 +312,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 14),
 
-            // KPI Grid (Workers, Gross Hours, Minutes, Deductions)
+            // KPI Grid (Workers, Gross Hours, Deductions, Net Minutes)
             GridView.count(
               crossAxisCount: 2,
               mainAxisSpacing: 10,
@@ -312,7 +326,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   value: '${summary.totalWorkers}',
                   subtitle: activeShifts.isNotEmpty
                       ? '${activeShifts.length} ${s.activeNow}'
-                      : null,
+                      : '${provider.sites.length} ${s.sitesTab}',
                   icon: Icons.groups_rounded,
                   color: MeqatColors.primary,
                   onTap: () => provider.setTab(1),
@@ -372,11 +386,13 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 10),
               ...activeShifts.map((log) {
                 final w = provider.workerById(log.workerId);
+                final site = provider.siteById(log.siteId);
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: WorkLogCard(
                     log: log,
                     workerName: w?.name,
+                    siteLabel: site?.name,
                     isArabic: isAr,
                     dateFormat: provider.settings.dateFormat,
                     onClockOutNow: () => provider.clockOutNow(log),
@@ -384,6 +400,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       MaterialPageRoute(
                         builder: (_) => WorkEntryScreen(
                           workerId: log.workerId,
+                          siteId: log.siteId,
                           existingLog: log,
                         ),
                       ),
@@ -412,28 +429,33 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 6),
             if (recentLogs.isEmpty)
-              Card(
+              GlassCard(
                 child: EmptyState(
                   icon: Icons.event_note_outlined,
-                  title: provider.workers.isEmpty ? s.noWorkersYet : s.noLogsYet,
-                  subtitle: provider.workers.isEmpty
-                      ? s.noWorkersSubtitle
+                  title: provider.sites.isEmpty ? s.noSitesYet : s.noLogsYet,
+                  subtitle: provider.sites.isEmpty
+                      ? s.tr(
+                          'انتقل إلى قسم السجل لإضافة موقع عمل وتسجيل العمال وفتراتهم.',
+                          'Open Records to add a site, assign workers, and record shifts.',
+                        )
                       : s.tr(
-                          'اختر عاملاً من قائمة العمال لتسجيل أول عمل له.',
-                          'Open any worker from the Workers tab to log time.',
+                          'افتح أي موقع في قسم السجل لإضافة عامل وفترة عمل.',
+                          'Open any site in Records to add a worker and work period.',
                         ),
-                  actionLabel: provider.workers.isEmpty ? s.addWorker : s.navWorkers,
+                  actionLabel: s.navRecords,
                   onAction: () => provider.setTab(1),
                 ),
               )
             else
               ...recentLogs.map((log) {
                 final w = provider.workerById(log.workerId);
+                final site = provider.siteById(log.siteId);
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: WorkLogCard(
                     log: log,
                     workerName: w?.name,
+                    siteLabel: site?.name,
                     isArabic: isAr,
                     dateFormat: provider.settings.dateFormat,
                     onClockOutNow:
@@ -442,6 +464,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       MaterialPageRoute(
                         builder: (_) => WorkEntryScreen(
                           workerId: log.workerId,
+                          siteId: log.siteId,
                           existingLog: log,
                         ),
                       ),
@@ -458,16 +481,17 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _periodChip(DashboardPeriod period, String label) {
     final selected = _period == period;
+    final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsetsDirectional.only(end: 8),
       child: ChoiceChip(
         label: Text(label),
         selected: selected,
         onSelected: (_) => setState(() => _period = period),
-        selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.16),
+        selectedColor: theme.colorScheme.primary.withValues(alpha: 0.20),
         labelStyle: TextStyle(
           fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-          color: selected ? Theme.of(context).colorScheme.primary : null,
+          color: selected ? theme.colorScheme.primary : null,
         ),
       ),
     );

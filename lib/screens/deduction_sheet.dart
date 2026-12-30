@@ -5,6 +5,7 @@ import '../core/theme.dart';
 import '../core/time_utils.dart';
 import '../models/deduction.dart';
 import '../providers/app_provider.dart';
+import '../widgets/glass_widgets.dart';
 
 enum _DeductionMode { minutes, hours, both }
 
@@ -13,10 +14,8 @@ Future<void> showDeductionSheet(
   required String workerId,
   Deduction? existing,
 }) {
-  return showModalBottomSheet<void>(
+  return showGlassModalSheet<void>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
     builder: (_) => _DeductionSheet(workerId: workerId, existing: existing),
   );
 }
@@ -152,11 +151,12 @@ class _DeductionSheetState extends State<_DeductionSheet> {
     final s = provider.s;
     final isAr = provider.isAr;
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     final totalMin = _computedMinutes;
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 14, 20, 20 + bottomInset),
+      padding: EdgeInsets.fromLTRB(20, 14, 20, 22 + bottomInset),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -164,10 +164,10 @@ class _DeductionSheetState extends State<_DeductionSheet> {
           children: [
             Center(
               child: Container(
-                width: 42,
+                width: 44,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.grey.withValues(alpha: 0.4),
+                  color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.25),
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
@@ -179,7 +179,6 @@ class _DeductionSheetState extends State<_DeductionSheet> {
             ),
             const SizedBox(height: 14),
 
-            // Mode selector
             SegmentedButton<_DeductionMode>(
               segments: [
                 ButtonSegment(value: _DeductionMode.minutes, label: Text(s.minutesOnly)),
@@ -191,7 +190,6 @@ class _DeductionSheetState extends State<_DeductionSheet> {
             ),
             const SizedBox(height: 12),
 
-            // Quick preset chips matching user examples
             Wrap(
               spacing: 6,
               runSpacing: 6,
@@ -205,7 +203,6 @@ class _DeductionSheetState extends State<_DeductionSheet> {
             ),
             const SizedBox(height: 14),
 
-            // Inputs based on mode
             Row(
               children: [
                 if (_mode == _DeductionMode.hours || _mode == _DeductionMode.both)
@@ -237,13 +234,10 @@ class _DeductionSheetState extends State<_DeductionSheet> {
             ),
             const SizedBox(height: 10),
 
-            // Calculated deduction preview
-            Container(
+            GlassPill(
+              color: MeqatColors.danger,
+              borderRadius: 14,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: MeqatColors.danger.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
               child: Text(
                 '${s.deductionDuration}: ${TimeUtils.formatDuration(totalMin, isArabic: isAr)} ($totalMin ${isAr ? "دقيقة" : "min"})',
                 style: const TextStyle(
@@ -254,17 +248,25 @@ class _DeductionSheetState extends State<_DeductionSheet> {
             ),
             const SizedBox(height: 12),
 
-            // Date selector
-            Card(
-              clipBehavior: Clip.antiAlias,
-              child: ListTile(
-                leading: const Icon(Icons.calendar_today_rounded, color: MeqatColors.danger),
-                title: Text(s.deductionDate, style: theme.textTheme.bodySmall),
-                subtitle: Text(
-                  TimeUtils.formatDate(_date, pattern: provider.settings.dateFormat),
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                onTap: _pickDate,
+            GlassCard(
+              borderRadius: 16,
+              onTap: _pickDate,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
+                children: [
+                  const Icon(Icons.calendar_today_rounded, color: MeqatColors.danger),
+                  const SizedBox(width: 12),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(s.deductionDate, style: theme.textTheme.bodySmall),
+                      Text(
+                        TimeUtils.formatDate(_date, pattern: provider.settings.dateFormat),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 12),

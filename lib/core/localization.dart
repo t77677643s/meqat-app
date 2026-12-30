@@ -10,11 +10,11 @@ class AppStrings {
   // Brand
   String get appName => tr('ميقات', 'Meqat');
   String get appTagline =>
-      tr('إدارة العمال وساعات العمل والخصومات', 'Workforce, Hours & Deductions');
+      tr('إدارة المواقع والعمال وساعات العمل والخصومات', 'Sites, Workforce, Hours & Deductions');
 
-  // Navigation
+  // Navigation (Section "العمال" renamed to "السجل" everywhere)
   String get navHome => tr('الرئيسية', 'Home');
-  String get navWorkers => tr('العمال', 'Workers');
+  String get navRecords => tr('السجل', 'Records');
   String get navReports => tr('التقارير', 'Reports');
   String get navSettings => tr('الإعدادات', 'Settings');
 
@@ -47,8 +47,8 @@ class AppStrings {
   // Auth / Login
   String get welcomeTitle => tr('مرحباً بك في ميقات', 'Welcome to Meqat');
   String get welcomeSubtitle => tr(
-        'سجّل أوقات عمل العمال بضغطة زر واحدة واحسب الساعات والدقائق والخصومات بدقة عالية.',
-        'Clock workers in and out in one tap with exact hour, minute, and deduction calculations.',
+        'نظّم مواقع العمل والعمال وفتراتهم بضغطة زر واحدة واحسب الساعات والدقائق والخصومات بدقة عالية.',
+        'Organize work sites, workers, and shifts in one tap with exact hour, minute, and deduction math.',
       );
   String get signInGoogle =>
       tr('تسجيل الدخول بحساب Google', 'Continue with Google');
@@ -74,6 +74,7 @@ class AppStrings {
 
   // Home
   String get dashboardSubtitle => tr('ملخص الأداء وساعات العمل', 'Workforce & time overview');
+  String get totalSites => tr('إجمالي المواقع', 'Total Sites');
   String get totalWorkers => tr('إجمالي العمال', 'Total Workers');
   String get totalHours => tr('إجمالي الساعات', 'Total Hours');
   String get totalMinutes => tr('إجمالي الدقائق', 'Total Minutes');
@@ -83,19 +84,57 @@ class AppStrings {
   String get latestLogs => tr('آخر الأعمال المسجلة', 'Recent Work Logs');
   String get activeNow => tr('قيد العمل الآن', 'Active Now');
   String get searchWorkerHint => tr('ابحث عن عامل باسمه...', 'Search worker by name...');
+  String get searchSiteHint => tr('ابحث عن موقع باسمه أو رقمه...', 'Search site by name or number...');
   String get noActiveShifts => tr('لا يوجد عمال قيد العمل حالياً', 'No active shifts');
   String get quickClockOut => tr('تسجيل خروج الآن', 'Clock Out Now');
 
-  // Workers
-  String get workersTitle => tr('قائمة العمال', 'Workers');
+  // Records / Sites section
+  String get recordsTitle => tr('السجل', 'Records');
+  String get sitesTab => tr('المواقع', 'Sites');
+  String get workersDirectoryTab => tr('العمال المسجلون', 'Workers');
+  String get addSite => tr('إضافة موقع جديد', 'Add Site');
+  String get editSite => tr('تعديل بيانات الموقع', 'Edit Site');
+  String get siteName => tr('اسم الموقع أو مكان العمل / البيت', 'Site / Workplace Name');
+  String get siteNameHint => tr('مثال: بيت عمي محمد', 'e.g. Uncle Mohammed House');
+  String get siteNumber => tr('رقم الموقع', 'Site Number');
+  String get siteNumberHint => tr('مثال: 101', 'e.g. 101');
+  String get siteNameRequired => tr('يرجى إدخال اسم الموقع', 'Please enter site name');
+  String get sitePhoto => tr('صورة الموقع', 'Site Photo');
+  String get deleteSiteConfirm => tr(
+        'سيتم حذف هذا الموقع من السجل مع الاحتفاظ بسجلات ساعات العمال التاريخية دون فقدانها. هل أنت متأكد؟',
+        'This site will be deleted while preserving historical worker logs. Are you sure?',
+      );
+  String get noSitesYet => tr('لا توجد مواقع مسجلة بعد', 'No sites yet');
+  String get noSitesSubtitle => tr(
+        'اضغط على زر (+) الدائري بالأسفل لإضافة أول موقع أو مكان عمل.',
+        'Tap the circular (+) button below to add your first work site.',
+      );
+  String get workersInSite => tr('العمال في هذا الموقع', 'Workers at this site');
+  String get addWorkerToSite => tr('إضافة عامل', 'Add Worker');
+  String get addWorkPeriod => tr('إضافة فترة عمل', 'Add Work Period');
+  String get chooseWorkerTitle => tr('اختر عاملاً لإضافته للموقع', 'Select a Worker');
+  String get noWorkersInSiteYet => tr(
+        'لم يتم إضافة عمال إلى هذا الموقع بعد',
+        'No workers added to this site yet',
+      );
+  String get noWorkersInSiteSubtitle => tr(
+        'اضغط على زر «إضافة عامل» لاختيار عامل وإدخال فترة العمل الخاصة به في هذا الموقع.',
+        'Tap "Add Worker" to select a worker and record their work period at this site.',
+      );
+  String get createNewWorkerInline => tr('تسجيل عامل جديد', 'Create New Worker');
+  String get siteBadgeLabel => tr('الموقع', 'Site');
+  String get workerBadgeLabel => tr('العامل', 'Worker');
+  String get shiftsCount => tr('فترات', 'shifts');
+
+  // Workers (entities inside Records & Site flow)
   String get addWorker => tr('إضافة عامل جديد', 'Add Worker');
   String get editWorker => tr('تعديل بيانات العامل', 'Edit Worker');
   String get workerName => tr('اسم العامل', 'Worker Name');
-  String get workerNameHint => tr('مثال: عبدالله مسونوق', 'e.g. Abdullah Masounoq');
+  String get workerNameHint => tr('مثال: سعيد عوض', 'e.g. Saeed Awad');
   String get workerPhone => tr('رقم الهاتف', 'Phone Number');
   String get workerRole => tr('المهنة / التخصص', 'Role / Trade');
   String get hourlyRate => tr('أجر الساعة', 'Hourly Rate');
-  String get pickPhoto => tr('اختيار صورة للعامل', 'Choose Photo');
+  String get pickPhoto => tr('اختيار صورة', 'Choose Photo');
   String get camera => tr('الكاميرا', 'Camera');
   String get gallery => tr('المعرض', 'Gallery');
   String get removePhoto => tr('إزالة الصورة', 'Remove Photo');
@@ -104,16 +143,16 @@ class AppStrings {
         'This will delete the worker and all associated work logs and deductions. Are you sure?',
       );
   String get workerNameRequired => tr('يرجى إدخال اسم العامل', 'Please enter worker name');
-  String get noWorkersYet => tr('لا يوجد عمال بعد', 'No workers yet');
+  String get noWorkersYet => tr('لا يوجد عمال مسجلون بعد', 'No workers yet');
   String get noWorkersSubtitle => tr(
-        'اضغط على زر (+) لإضافة أول عامل والبدء بتسجيل ساعات العمل.',
-        'Tap the (+) button to add your first worker and start tracking time.',
+        'يمكنك تسجيل العمال من تبويب «العمال المسجلون» داخل قسم السجل.',
+        'Add workers from the Workers tab inside Records.',
       );
 
   // Worker Profile
   String get workLogsTab => tr('سجلات العمل', 'Work Logs');
   String get deductionsTab => tr('الخصومات', 'Deductions');
-  String get addWork => tr('إضافة عمل جديد', 'Add Work');
+  String get addWork => tr('إضافة فترة عمل', 'Add Work Period');
   String get addDeduction => tr('إضافة خصم', 'Add Deduction');
   String get workerReports => tr('تقارير العامل', 'Worker Report');
   String get noLogsYet => tr('لا توجد سجلات عمل بعد', 'No work logs yet');
@@ -125,8 +164,8 @@ class AppStrings {
   String get estimatedEarnings => tr('المبلغ التقديري', 'Est. Earnings');
 
   // Work Entry
-  String get newWorkTitle => tr('تسجيل عمل جديد', 'New Work Entry');
-  String get editWorkTitle => tr('تعديل سجل العمل', 'Edit Work Entry');
+  String get newWorkTitle => tr('تسجيل فترة عمل', 'New Work Period');
+  String get editWorkTitle => tr('تعديل فترة العمل', 'Edit Work Period');
   String get workDate => tr('تاريخ العمل', 'Work Date');
   String get startTime => tr('وقت بداية العمل', 'Start Time');
   String get endTime => tr('وقت نهاية العمل', 'End Time');
@@ -134,7 +173,7 @@ class AppStrings {
   String get clockOutNow => tr('تسجيل الخروج الآن', 'Clock Out Now');
   String get timePeriod => tr('الفترة الزمنية', 'Period');
   String get autoDetected => tr('تلقائي', 'Auto');
-  String get workLocation => tr('مكان العمل', 'Work Location');
+  String get workLocation => tr('مكان العمل / تفاصيل الموقع', 'Work Location / Area');
   String get workLocationHint => tr('مثال: غرفة الكهرباء', 'e.g. Electrical Room');
   String get taskDescription => tr('وصف المهمة أو تفاصيل العمل', 'Task Description');
   String get taskDescriptionHint => tr('مثال: تمديد الألواح والتوصيل', 'e.g. Panel installation & wiring');
@@ -153,8 +192,8 @@ class AppStrings {
         'Please set the start time first',
       );
   String get deleteWorkConfirm => tr(
-        'هل أنت متأكد من حذف سجل العمل هذا؟',
-        'Are you sure you want to delete this work log?',
+        'هل أنت متأكد من حذف فترة العمل هذه؟',
+        'Are you sure you want to delete this work period?',
       );
   String get notClockedOutYet => tr('لم يُسجّل الخروج بعد', 'In progress');
   String get clearEndTime => tr('مسح وقت النهاية', 'Clear End Time');

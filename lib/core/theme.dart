@@ -3,11 +3,11 @@ import 'package:flutter/material.dart';
 class MeqatColors {
   // Brand core
   static const Color primary = Color(0xFF0D6E6E);
-  static const Color primaryDark = Color(0xFF094C4C);
+  static const Color primaryDark = Color(0xFF084B4D);
   static const Color primaryLight = Color(0xFF14918B);
   static const Color accent = Color(0xFFE0A22E);
   static const Color accentSoft = Color(0xFFFFF4DC);
-  static const Color tealMint = Color(0xFF14B8A6);
+  static const Color tealMint = Color(0xFF2DD4BF);
   static const Color danger = Color(0xFFD94A4A);
   static const Color dangerSoft = Color(0xFFFDECEC);
   static const Color success = Color(0xFF1B8E5A);
@@ -15,21 +15,21 @@ class MeqatColors {
   static const Color info = Color(0xFF2B6CB0);
   static const Color infoSoft = Color(0xFFEBF4FC);
 
-  // Light surfaces
-  static const Color lightBg = Color(0xFFF4F7F8);
-  static const Color lightSurface = Color(0xFFFFFFFF);
-  static const Color lightSurfaceAlt = Color(0xFFEBF1F2);
-  static const Color lightBorder = Color(0xFFDCE5E7);
-  static const Color lightText = Color(0xFF102227);
-  static const Color lightTextMuted = Color(0xFF5A6F76);
+  // Light surfaces (frosted over aqua-mist backdrop)
+  static const Color lightBg = Color(0xFFEAF4F5);
+  static const Color lightSurface = Color(0xB8FFFFFF);
+  static const Color lightSurfaceAlt = Color(0x88FFFFFF);
+  static const Color lightBorder = Color(0xCCFFFFFF);
+  static const Color lightText = Color(0xFF0C2126);
+  static const Color lightTextMuted = Color(0xFF476068);
 
-  // Dark surfaces
-  static const Color darkBg = Color(0xFF0B1417);
-  static const Color darkSurface = Color(0xFF132226);
-  static const Color darkSurfaceAlt = Color(0xFF1A2E33);
-  static const Color darkBorder = Color(0xFF243B42);
-  static const Color darkText = Color(0xFFEEF5F6);
-  static const Color darkTextMuted = Color(0xFF93AAB1);
+  // Dark surfaces (frosted over deep oceanic obsidian backdrop)
+  static const Color darkBg = Color(0xFF07161B);
+  static const Color darkSurface = Color(0x7A112A31);
+  static const Color darkSurfaceAlt = Color(0x6616343B);
+  static const Color darkBorder = Color(0x2EFFFFFF);
+  static const Color darkText = Color(0xFFF0F7F8);
+  static const Color darkTextMuted = Color(0xFF9EB5BC);
 }
 
 class MeqatTheme {
@@ -45,10 +45,10 @@ class MeqatTheme {
       onSecondary: const Color(0xFF1A1405),
       error: MeqatColors.danger,
       onError: Colors.white,
-      surface: MeqatColors.lightSurface,
+      surface: Colors.white,
       onSurface: MeqatColors.lightText,
-      surfaceContainerHighest: MeqatColors.lightSurfaceAlt,
-      outline: MeqatColors.lightBorder,
+      surfaceContainerHighest: Colors.white.withValues(alpha: 0.62),
+      outline: Colors.white.withValues(alpha: 0.72),
     );
 
     return ThemeData(
@@ -58,10 +58,10 @@ class MeqatTheme {
       colorScheme: colorScheme,
       scaffoldBackgroundColor: MeqatColors.lightBg,
       appBarTheme: const AppBarTheme(
-        backgroundColor: MeqatColors.lightBg,
+        backgroundColor: Colors.transparent,
         foregroundColor: MeqatColors.lightText,
         elevation: 0,
-        scrolledUnderElevation: 0.5,
+        scrolledUnderElevation: 0,
         centerTitle: false,
         titleTextStyle: TextStyle(
           fontFamily: fontFamily,
@@ -71,32 +71,32 @@ class MeqatTheme {
         ),
       ),
       cardTheme: CardThemeData(
-        color: MeqatColors.lightSurface,
+        color: Colors.white.withValues(alpha: 0.56),
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: const BorderSide(color: MeqatColors.lightBorder, width: 1),
+          borderRadius: BorderRadius.circular(22),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.78), width: 1.1),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: MeqatColors.lightSurface,
+        fillColor: Colors.white.withValues(alpha: 0.58),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: MeqatColors.lightBorder),
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.80)),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: MeqatColors.lightBorder),
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.82), width: 1.1),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(16),
           borderSide: const BorderSide(color: MeqatColors.primary, width: 1.6),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(16),
           borderSide: const BorderSide(color: MeqatColors.danger),
         ),
         labelStyle: const TextStyle(color: MeqatColors.lightTextMuted),
@@ -107,20 +107,22 @@ class MeqatTheme {
           backgroundColor: MeqatColors.primary,
           foregroundColor: Colors.white,
           minimumSize: const Size(0, 50),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          elevation: 0,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           textStyle: const TextStyle(
             fontFamily: fontFamily,
             fontSize: 15,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: MeqatColors.primary,
+          foregroundColor: MeqatColors.primaryDark,
+          backgroundColor: Colors.white.withValues(alpha: 0.36),
           minimumSize: const Size(0, 50),
-          side: const BorderSide(color: MeqatColors.primary, width: 1.2),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          side: BorderSide(color: MeqatColors.primary.withValues(alpha: 0.45), width: 1.2),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           textStyle: const TextStyle(
             fontFamily: fontFamily,
             fontSize: 15,
@@ -128,50 +130,32 @@ class MeqatTheme {
           ),
         ),
       ),
-      floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: MeqatColors.primary,
-        foregroundColor: Colors.white,
-        elevation: 4,
-        shape: CircleBorder(),
+      chipTheme: ChipThemeData(
+        backgroundColor: Colors.white.withValues(alpha: 0.50),
+        selectedColor: MeqatColors.primary.withValues(alpha: 0.16),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.72), width: 1),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: MeqatColors.lightSurface,
-        surfaceTintColor: Colors.transparent,
-        indicatorColor: MeqatColors.primary.withValues(alpha: 0.14),
-        labelTextStyle: WidgetStateProperty.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
-          return TextStyle(
-            fontFamily: fontFamily,
-            fontSize: 12,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected ? MeqatColors.primary : MeqatColors.lightTextMuted,
-          );
-        }),
-        iconTheme: WidgetStateProperty.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
-          return IconThemeData(
-            color: selected ? MeqatColors.primary : MeqatColors.lightTextMuted,
-            size: 24,
-          );
-        }),
-      ),
-      dividerTheme: const DividerThemeData(
-        color: MeqatColors.lightBorder,
+      dividerTheme: DividerThemeData(
+        color: MeqatColors.primaryDark.withValues(alpha: 0.10),
         thickness: 1,
         space: 1,
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: MeqatColors.lightSurface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        backgroundColor: const Color(0xF0F4FAFA),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(26),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.85)),
+        ),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: MeqatColors.lightSurface,
+        backgroundColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
       ),
     );
@@ -182,15 +166,15 @@ class MeqatTheme {
       seedColor: MeqatColors.primaryLight,
       brightness: Brightness.dark,
       primary: MeqatColors.tealMint,
-      onPrimary: const Color(0xFF041C1A),
+      onPrimary: const Color(0xFF04201E),
       secondary: MeqatColors.accent,
       onSecondary: const Color(0xFF1A1405),
-      error: const Color(0xFFFF6B6B),
+      error: const Color(0xFFFF7070),
       onError: const Color(0xFF280808),
-      surface: MeqatColors.darkSurface,
+      surface: const Color(0xFF0E252B),
       onSurface: MeqatColors.darkText,
-      surfaceContainerHighest: MeqatColors.darkSurfaceAlt,
-      outline: MeqatColors.darkBorder,
+      surfaceContainerHighest: Colors.white.withValues(alpha: 0.08),
+      outline: Colors.white.withValues(alpha: 0.16),
     );
 
     return ThemeData(
@@ -200,10 +184,10 @@ class MeqatTheme {
       colorScheme: colorScheme,
       scaffoldBackgroundColor: MeqatColors.darkBg,
       appBarTheme: const AppBarTheme(
-        backgroundColor: MeqatColors.darkBg,
+        backgroundColor: Colors.transparent,
         foregroundColor: MeqatColors.darkText,
         elevation: 0,
-        scrolledUnderElevation: 0.5,
+        scrolledUnderElevation: 0,
         centerTitle: false,
         titleTextStyle: TextStyle(
           fontFamily: fontFamily,
@@ -213,33 +197,33 @@ class MeqatTheme {
         ),
       ),
       cardTheme: CardThemeData(
-        color: MeqatColors.darkSurface,
+        color: Colors.white.withValues(alpha: 0.07),
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: const BorderSide(color: MeqatColors.darkBorder, width: 1),
+          borderRadius: BorderRadius.circular(22),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.15), width: 1.1),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: MeqatColors.darkSurfaceAlt,
+        fillColor: Colors.white.withValues(alpha: 0.07),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: MeqatColors.darkBorder),
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.16)),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: MeqatColors.darkBorder),
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.16), width: 1.0),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(16),
           borderSide: const BorderSide(color: MeqatColors.tealMint, width: 1.6),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFFF6B6B)),
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: Color(0xFFFF7070)),
         ),
         labelStyle: const TextStyle(color: MeqatColors.darkTextMuted),
         hintStyle: const TextStyle(color: MeqatColors.darkTextMuted),
@@ -247,9 +231,10 @@ class MeqatTheme {
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: MeqatColors.tealMint,
-          foregroundColor: const Color(0xFF041C1A),
+          foregroundColor: const Color(0xFF04201E),
           minimumSize: const Size(0, 50),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          elevation: 0,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           textStyle: const TextStyle(
             fontFamily: fontFamily,
             fontSize: 15,
@@ -260,9 +245,10 @@ class MeqatTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: MeqatColors.tealMint,
+          backgroundColor: Colors.white.withValues(alpha: 0.05),
           minimumSize: const Size(0, 50),
-          side: const BorderSide(color: MeqatColors.tealMint, width: 1.2),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          side: BorderSide(color: MeqatColors.tealMint.withValues(alpha: 0.45), width: 1.2),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           textStyle: const TextStyle(
             fontFamily: fontFamily,
             fontSize: 15,
@@ -270,50 +256,32 @@ class MeqatTheme {
           ),
         ),
       ),
-      floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: MeqatColors.tealMint,
-        foregroundColor: Color(0xFF041C1A),
-        elevation: 4,
-        shape: CircleBorder(),
+      chipTheme: ChipThemeData(
+        backgroundColor: Colors.white.withValues(alpha: 0.07),
+        selectedColor: MeqatColors.tealMint.withValues(alpha: 0.22),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.16), width: 1),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: MeqatColors.darkSurface,
-        surfaceTintColor: Colors.transparent,
-        indicatorColor: MeqatColors.tealMint.withValues(alpha: 0.18),
-        labelTextStyle: WidgetStateProperty.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
-          return TextStyle(
-            fontFamily: fontFamily,
-            fontSize: 12,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected ? MeqatColors.tealMint : MeqatColors.darkTextMuted,
-          );
-        }),
-        iconTheme: WidgetStateProperty.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
-          return IconThemeData(
-            color: selected ? MeqatColors.tealMint : MeqatColors.darkTextMuted,
-            size: 24,
-          );
-        }),
-      ),
-      dividerTheme: const DividerThemeData(
-        color: MeqatColors.darkBorder,
+      dividerTheme: DividerThemeData(
+        color: Colors.white.withValues(alpha: 0.12),
         thickness: 1,
         space: 1,
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: MeqatColors.darkSurface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        backgroundColor: const Color(0xE810282E),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(26),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+        ),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: MeqatColors.darkSurface,
+        backgroundColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
       ),
     );

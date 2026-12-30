@@ -19,20 +19,25 @@ class EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
+        padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 30),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 72,
-              height: 72,
+              width: 74,
+              height: 74,
               decoration: BoxDecoration(
-                color: theme.colorScheme.primary.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
+                color: theme.colorScheme.primary.withValues(alpha: isDark ? 0.18 : 0.12),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: isDark ? 0.22 : 0.72),
+                  width: 1.2,
+                ),
               ),
-              child: Icon(icon, size: 36, color: theme.colorScheme.primary),
+              child: Icon(icon, size: 34, color: theme.colorScheme.primary),
             ),
             const SizedBox(height: 16),
             Text(
@@ -48,7 +53,8 @@ class EmptyState extends StatelessWidget {
                 subtitle!,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.68),
+                  height: 1.45,
                 ),
               ),
             ],

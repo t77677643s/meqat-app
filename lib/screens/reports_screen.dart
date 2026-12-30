@@ -8,6 +8,7 @@ import '../models/report_summary.dart';
 import '../providers/app_provider.dart';
 import '../services/export_service.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/glass_widgets.dart';
 import '../widgets/stat_card.dart';
 import '../widgets/work_log_card.dart';
 import '../widgets/worker_avatar.dart';
@@ -23,7 +24,8 @@ class ReportsScreen extends StatefulWidget {
 
 class _ReportsScreenState extends State<ReportsScreen> {
   ReportRangeType _rangeType = ReportRangeType.monthly;
-  String? _selectedWorkerId; // null = all workers
+  String? _selectedWorkerId;
+  String? _selectedSiteId;
   late DateTime _customFrom;
   late DateTime _customTo;
   bool _exporting = false;
@@ -142,15 +144,16 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final theme = Theme.of(context);
     final dateFmt = provider.settings.dateFormat;
 
-    // Pick up navigation shortcut from WorkerProfileScreen
     if (provider.preselectedReportWorkerId != null) {
       _selectedWorkerId = provider.preselectedReportWorkerId;
       provider.clearPreselectedReportWorker();
     }
 
-    // Ensure deleted worker resets cleanly to All Workers
     if (_selectedWorkerId != null && provider.workerById(_selectedWorkerId!) == null) {
       _selectedWorkerId = null;
+    }
+    if (_selectedSiteId != null && provider.siteById(_selectedSiteId!) == null) {
+      _selectedSiteId = null;
     }
 
     final (from, to) = _resolvedRange();
@@ -158,25 +161,29 @@ class _ReportsScreenState extends State<ReportsScreen> {
         '${TimeUtils.formatDate(from, pattern: dateFmt)}  —  ${TimeUtils.formatDate(to, pattern: dateFmt)}';
     final selectedWorker =
         _selectedWorkerId != null ? provider.workerById(_selectedWorkerId!) : null;
-    final reportTitle = selectedWorker != null
-        ? '${s.workerReports}: ${selectedWorker.name}'
-        : '${s.reportsTitle} (${s.allWorkersReport})';
+    final selectedSite =
+        _selectedSiteId != null ? provider.siteById(_selectedSiteId!) : null;
+    final reportTitle = [
+      selectedWorker != null
+          ? '${s.workerReports}: ${selectedWorker.name}'
+          : '${s.reportsTitle} (${s.allWorkersReport})',
+      if (selectedSite != null) selectedSite.name,
+    ].join(' — ');
 
     final summary = provider.buildReport(
       from: from,
       to: to,
       workerId: _selectedWorkerId,
+      siteId: _selectedSiteId,
     );
     final currency = AppConstants.currencyByCode(provider.settings.currencyCode);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(s.reportsTitle),
-      ),
+      backgroundColor: Colors.transparent,
+      appBar: GlassAppBar(title: Text(s.reportsTitle)),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 108),
         children: [
-          // Range chips
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -223,7 +230,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
           const SizedBox(height: 12),
 
-          // Worker filter dropdown
           DropdownButtonFormField<String?>(
             initialValue: _selectedWorkerId,
             decoration: InputDecoration(
@@ -244,19 +250,43 @@ class _ReportsScreenState extends State<ReportsScreen> {
             ],
             onChanged: (val) => setState(() => _selectedWorkerId = val),
           ),
-          const SizedBox(height: 10),
+          if (provider.sites.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String?>(
+              initialValue: _selectedSiteId,
+              decoration: InputDecoration(
+                labelText: s.tr('تصفية حسب الموقع', 'Filter by Site'),
+                prefixIcon: const Icon(Icons.home_work_outlined),
+              ),
+              items: [
+                DropdownMenuItem<String?>(
+                  value: null,
+                  child: Text(s.tr('جميع المواقع', 'All Sites')),
+                ),
+                ...provider.sites.map(
+                  (site) => DropdownMenuItem<String?>(
+                    value: site.id,
+                    child: Text(site.siteNumber.isNotEmpty
+                        ? '${site.name} (#${site.siteNumber})'
+                        : site.name),
+                  ),
+                ),
+              ],
+              onChanged: (val) => setState(() => _selectedSiteId = val),
+            ),
+          ],
 
+          const SizedBox(height: 10),
           Text(
             rangeLabel,
             textAlign: TextAlign.center,
             style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.68),
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
               fontWeight: FontWeight.w600,
             ),
           ),
           const SizedBox(height: 12),
 
-          // Export Action Bar: PDF, Excel, Print
           Row(
             children: [
               Expanded(
@@ -283,12 +313,16 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 ),
               ),
               const SizedBox(width: 8),
-              IconButton.filledTonal(
-                tooltip: s.printReport,
-                onPressed: _exporting
-                    ? null
-                    : () => _runExport(summary, reportTitle, rangeLabel, 'print'),
-                icon: const Icon(Icons.print_rounded),
+              GlassCard(
+                borderRadius: 16,
+                padding: const EdgeInsets.all(2),
+                child: IconButton(
+                  tooltip: s.printReport,
+                  onPressed: _exporting
+                      ? null
+                      : () => _runExport(summary, reportTitle, rangeLabel, 'print'),
+                  icon: const Icon(Icons.print_rounded),
+                ),
               ),
             ],
           ),
@@ -301,7 +335,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
           const SizedBox(height: 16),
 
-          // Report KPI Grid
           GridView.count(
             crossAxisCount: 2,
             shrinkWrap: true,
@@ -346,14 +379,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
           const SizedBox(height: 20),
 
-          // Per-Worker Summary Section
           Text(
             s.workerSummary,
             style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
           if (summary.workerSummaries.isEmpty)
-            Card(
+            GlassCard(
               child: EmptyState(
                 icon: Icons.assessment_outlined,
                 title: s.tr('لا توجد بيانات ضمن هذه الفترة', 'No data in this range'),
@@ -364,81 +396,81 @@ class _ReportsScreenState extends State<ReportsScreen> {
               final pay = ws.estimatedEarnings(provider.settings.defaultHourlyRate);
               return Padding(
                 padding: const EdgeInsets.only(bottom: 10),
-                child: Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            WorkerAvatar(
-                              name: ws.worker.name,
-                              photoPath: ws.worker.photoPath,
-                              radius: 20,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    ws.worker.name,
-                                    style: theme.textTheme.titleSmall?.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  Text(
-                                    '${s.workDays}: ${ws.workDays}',
-                                    style: theme.textTheme.bodySmall,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            if (pay > 0)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 9, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: MeqatColors.accent.withValues(alpha: 0.16),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Text(
-                                  '${pay.toStringAsFixed(0)} ${currency.symbol(isAr)}',
-                                  style: const TextStyle(
-                                    fontSize: 12,
+                child: GlassCard(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          WorkerAvatar(
+                            name: ws.worker.name,
+                            photoPath: ws.worker.photoPath,
+                            radius: 20,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  ws.worker.name,
+                                  style: theme.textTheme.titleSmall?.copyWith(
                                     fontWeight: FontWeight.w700,
-                                    color: Color(0xFF9C6908),
                                   ),
                                 ),
+                                Text(
+                                  '${s.workDays}: ${ws.workDays}',
+                                  style: theme.textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (pay > 0)
+                            GlassPill(
+                              color: MeqatColors.accent,
+                              child: Text(
+                                '${pay.toStringAsFixed(0)} ${currency.symbol(isAr)}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: theme.brightness == Brightness.dark
+                                      ? MeqatColors.accent
+                                      : const Color(0xFF9C6908),
+                                ),
                               ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        const Divider(),
-                        const SizedBox(height: 8),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            _pair(s.tr('الإجمالي', 'Gross'),
-                                TimeUtils.formatDuration(ws.totalWorkMinutes, isArabic: isAr, compact: true),
-                                theme.colorScheme.primary),
-                            _pair(s.tr('الخصم', 'Ded.'),
-                                TimeUtils.formatDuration(ws.totalDeductionMinutes, isArabic: isAr, compact: true),
-                                MeqatColors.danger),
-                            _pair(s.tr('الصافي', 'Net'),
-                                TimeUtils.formatDuration(ws.netMinutes, isArabic: isAr, compact: true),
-                                MeqatColors.success),
-                          ],
-                        ),
-                      ],
-                    ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      const Divider(),
+                      const SizedBox(height: 8),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          _pair(
+                              s.tr('الإجمالي', 'Gross'),
+                              TimeUtils.formatDuration(ws.totalWorkMinutes,
+                                  isArabic: isAr, compact: true),
+                              theme.colorScheme.primary),
+                          _pair(
+                              s.tr('الخصم', 'Ded.'),
+                              TimeUtils.formatDuration(ws.totalDeductionMinutes,
+                                  isArabic: isAr, compact: true),
+                              MeqatColors.danger),
+                          _pair(
+                              s.tr('الصافي', 'Net'),
+                              TimeUtils.formatDuration(ws.netMinutes,
+                                  isArabic: isAr, compact: true),
+                              MeqatColors.success),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               );
             }),
 
-          // Detailed Logs in Range
           if (summary.logs.isNotEmpty) ...[
             const SizedBox(height: 18),
             Text(
@@ -448,11 +480,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
             const SizedBox(height: 8),
             ...summary.logs.map((log) {
               final w = provider.workerById(log.workerId);
+              final site = provider.siteById(log.siteId);
               return Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: WorkLogCard(
                   log: log,
                   workerName: w?.name,
+                  siteLabel: site?.name,
                   isArabic: isAr,
                   dateFormat: dateFmt,
                 ),
@@ -477,16 +511,17 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   Widget _rangeChip(ReportRangeType type, String label) {
     final selected = _rangeType == type;
+    final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsetsDirectional.only(end: 8),
       child: ChoiceChip(
         label: Text(label),
         selected: selected,
         onSelected: (_) => setState(() => _rangeType = type),
-        selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.16),
+        selectedColor: theme.colorScheme.primary.withValues(alpha: 0.20),
         labelStyle: TextStyle(
           fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-          color: selected ? Theme.of(context).colorScheme.primary : null,
+          color: selected ? theme.colorScheme.primary : null,
         ),
       ),
     );

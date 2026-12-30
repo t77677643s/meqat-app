@@ -22,7 +22,7 @@ class AppConstants {
   static const String appNameEn = 'Meqat';
   static const String appTaglineAr = 'إدارة العمال وساعات العمل';
   static const String appTaglineEn = 'Workforce & Time Manager';
-  static const String appVersion = '1.0.0';
+  static const String appVersion = '1.1.0';
   static const String guestOwnerId = 'local_guest';
 
   static const List<AppCurrency> currencies = [

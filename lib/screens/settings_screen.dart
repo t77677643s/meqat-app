@@ -5,6 +5,7 @@ import '../core/constants.dart';
 import '../core/theme.dart';
 import '../core/time_utils.dart';
 import '../providers/app_provider.dart';
+import '../widgets/glass_widgets.dart';
 import '../widgets/meqat_logo.dart';
 import 'login_screen.dart';
 
@@ -40,15 +41,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
     if (res.cancelled) return;
     if (res.firebaseNotConfigured) {
-      await showDialog<void>(
+      await showGlassDialog<void>(
         context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(s.firebaseMissingTitle),
-          content: Text(s.firebaseMissingBody),
-          actions: [
-            FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(s.ok)),
-          ],
-        ),
+        title: Text(s.firebaseMissingTitle),
+        content: Text(s.firebaseMissingBody),
+        actions: [
+          FilledButton(onPressed: () => Navigator.pop(context), child: Text(s.ok)),
+        ],
       );
       return;
     }
@@ -130,26 +129,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ? provider.settings.defaultHourlyRate.toString()
           : '',
     );
-    final result = await showDialog<double>(
+    final result = await showGlassDialog<double>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(s.defaultHourlyRate),
-        content: TextField(
-          controller: ctrl,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: InputDecoration(
-            labelText: AppConstants.currencyByCode(provider.settings.currencyCode)
-                .symbol(provider.isAr),
-          ),
+      title: Text(s.defaultHourlyRate),
+      content: TextField(
+        controller: ctrl,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        decoration: InputDecoration(
+          labelText: AppConstants.currencyByCode(provider.settings.currencyCode)
+              .symbol(provider.isAr),
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.cancel)),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, double.tryParse(ctrl.text.trim()) ?? 0),
-            child: Text(s.save),
-          ),
-        ],
       ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(s.cancel)),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, double.tryParse(ctrl.text.trim()) ?? 0),
+          child: Text(s.save),
+        ),
+      ],
     );
     ctrl.dispose();
     if (result != null) await provider.setDefaultHourlyRate(result);
@@ -158,23 +155,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _confirmClearLocalData() async {
     final provider = context.read<AppProvider>();
     final s = provider.s;
-    final ok = await showDialog<bool>(
+    final ok = await showGlassDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(s.deleteAllData),
-        content: Text(s.tr(
-          'سيتم حذف جميع العمال والسجلات والخصومات المحفوظة محلياً نهائياً. يُنصح بأخذ نسخة احتياطية أولاً.',
-          'This permanently deletes all local workers, work logs, and deductions. Consider exporting a backup first.',
-        )),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.cancel)),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: MeqatColors.danger),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(s.delete),
-          ),
-        ],
-      ),
+      title: Text(s.deleteAllData),
+      content: Text(s.tr(
+        'سيتم حذف جميع المواقع والعمال والسجلات والخصومات المحفوظة محلياً نهائياً. يُنصح بأخذ نسخة احتياطية أولاً.',
+        'This permanently deletes all local sites, workers, work logs, and deductions. Consider exporting a backup first.',
+      )),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(s.cancel)),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: MeqatColors.danger),
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(s.delete),
+        ),
+      ],
     );
     if (ok == true) await provider.clearAllLocalData();
   }
@@ -198,9 +193,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final currency = AppConstants.currencyByCode(settings.currencyCode);
 
     return Scaffold(
-      appBar: AppBar(title: Text(s.settingsTitle)),
+      backgroundColor: Colors.transparent,
+      appBar: GlassAppBar(title: Text(s.settingsTitle)),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 32),
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 108),
         children: [
           if (_busy)
             const Padding(
@@ -208,16 +204,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: LinearProgressIndicator(),
             ),
 
-          // ACCOUNT & SYNC
           _SectionTitle(s.accountSection),
-          Card(
+          GlassCard(
             child: Column(
               children: [
                 ListTile(
                   leading: CircleAvatar(
                     backgroundColor: provider.isSignedInWithGoogle
-                        ? MeqatColors.success.withValues(alpha: 0.14)
-                        : theme.colorScheme.primary.withValues(alpha: 0.12),
+                        ? MeqatColors.success.withValues(alpha: 0.16)
+                        : theme.colorScheme.primary.withValues(alpha: 0.14),
                     child: Icon(
                       provider.isSignedInWithGoogle
                           ? Icons.verified_user_rounded
@@ -289,7 +284,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           const SizedBox(height: 18),
           _SectionTitle(s.backupSection),
-          Card(
+          GlassCard(
             child: Column(
               children: [
                 ListTile(
@@ -318,54 +313,52 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           const SizedBox(height: 18),
           _SectionTitle(s.appearanceSection),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(s.language, style: const TextStyle(fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 8),
-                  SegmentedButton<String>(
-                    segments: const [
-                      ButtonSegment(value: 'ar', label: Text('العربية')),
-                      ButtonSegment(value: 'en', label: Text('English')),
-                    ],
-                    selected: {settings.languageCode},
-                    onSelectionChanged: (set) => provider.setLanguage(set.first),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(s.theme, style: const TextStyle(fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 8),
-                  SegmentedButton<ThemeMode>(
-                    segments: [
-                      ButtonSegment(
-                        value: ThemeMode.light,
-                        icon: const Icon(Icons.light_mode_outlined, size: 17),
-                        label: Text(s.lightMode),
-                      ),
-                      ButtonSegment(
-                        value: ThemeMode.dark,
-                        icon: const Icon(Icons.dark_mode_outlined, size: 17),
-                        label: Text(s.darkMode),
-                      ),
-                      ButtonSegment(
-                        value: ThemeMode.system,
-                        icon: const Icon(Icons.brightness_auto_outlined, size: 17),
-                        label: Text(s.systemMode),
-                      ),
-                    ],
-                    selected: {settings.themeMode},
-                    onSelectionChanged: (set) => provider.setThemeMode(set.first),
-                  ),
-                ],
-              ),
+          GlassCard(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(s.language, style: const TextStyle(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 8),
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(value: 'ar', label: Text('العربية')),
+                    ButtonSegment(value: 'en', label: Text('English')),
+                  ],
+                  selected: {settings.languageCode},
+                  onSelectionChanged: (set) => provider.setLanguage(set.first),
+                ),
+                const SizedBox(height: 16),
+                Text(s.theme, style: const TextStyle(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 8),
+                SegmentedButton<ThemeMode>(
+                  segments: [
+                    ButtonSegment(
+                      value: ThemeMode.light,
+                      icon: const Icon(Icons.light_mode_outlined, size: 17),
+                      label: Text(s.lightMode),
+                    ),
+                    ButtonSegment(
+                      value: ThemeMode.dark,
+                      icon: const Icon(Icons.dark_mode_outlined, size: 17),
+                      label: Text(s.darkMode),
+                    ),
+                    ButtonSegment(
+                      value: ThemeMode.system,
+                      icon: const Icon(Icons.brightness_auto_outlined, size: 17),
+                      label: Text(s.systemMode),
+                    ),
+                  ],
+                  selected: {settings.themeMode},
+                  onSelectionChanged: (set) => provider.setThemeMode(set.first),
+                ),
+              ],
             ),
           ),
 
           const SizedBox(height: 18),
           _SectionTitle(s.regionalSection),
-          Card(
+          GlassCard(
             child: Column(
               children: [
                 ListTile(
@@ -421,25 +414,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           const SizedBox(height: 18),
           _SectionTitle(s.aboutSection),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  MeqatLogo(
-                    size: 52,
-                    borderRadius: 14,
-                    showText: true,
-                    showSubtitle: true,
-                    isArabic: isAr,
-                  ),
-                  const Spacer(),
-                  Text(
-                    'v${AppConstants.appVersion}',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ],
-              ),
+          GlassCard(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                MeqatLogo(
+                  size: 52,
+                  borderRadius: 14,
+                  showText: true,
+                  showSubtitle: true,
+                  isArabic: isAr,
+                ),
+                const Spacer(),
+                Text(
+                  'v${AppConstants.appVersion}',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
             ),
           ),
 

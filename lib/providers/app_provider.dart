@@ -14,6 +14,7 @@ import '../core/time_utils.dart';
 import '../models/app_settings.dart';
 import '../models/deduction.dart';
 import '../models/report_summary.dart';
+import '../models/site.dart';
 import '../models/work_log.dart';
 import '../models/worker.dart';
 import '../services/auth_service.dart';
@@ -31,6 +32,7 @@ class AppProvider extends ChangeNotifier {
   StreamSubscription<List<ConnectivityResult>>? _connSub;
 
   AppSettings _settings = const AppSettings();
+  List<Site> _sites = [];
   List<Worker> _workers = [];
   List<WorkLog> _workLogs = [];
   List<Deduction> _deductions = [];
@@ -40,7 +42,6 @@ class AppProvider extends ChangeNotifier {
   bool _isOnline = true;
   int _pendingSyncCount = 0;
 
-  // Navigation shortcut (e.g. jump to Reports pre-filtered to a worker)
   int _currentTab = 0;
   String? _preselectedReportWorkerId;
 
@@ -65,6 +66,7 @@ class AppProvider extends ChangeNotifier {
     return AppConstants.guestOwnerId;
   }
 
+  List<Site> get sites => List.unmodifiable(_sites);
   List<Worker> get workers => List.unmodifiable(_workers);
   List<WorkLog> get workLogs => List.unmodifiable(_workLogs);
   List<Deduction> get deductions => List.unmodifiable(_deductions);
@@ -84,6 +86,14 @@ class AppProvider extends ChangeNotifier {
 
   void clearPreselectedReportWorker() {
     _preselectedReportWorkerId = null;
+  }
+
+  Site? siteById(String? id) {
+    if (id == null) return null;
+    for (final site in _sites) {
+      if (site.id == id) return site;
+    }
+    return null;
   }
 
   Worker? workerById(String id) {
@@ -149,6 +159,7 @@ class AppProvider extends ChangeNotifier {
 
   Future<void> reloadAll() async {
     final owner = activeOwnerId;
+    _sites = await _db.getSites(owner);
     _workers = await _db.getWorkers(owner);
     _workLogs = await _db.getWorkLogs(owner);
     _deductions = await _db.getDeductions(owner);
@@ -232,6 +243,56 @@ class AppProvider extends ChangeNotifier {
     }
   }
 
+  // -------------------- Sites CRUD --------------------
+
+  Future<Site> addSite({
+    required String name,
+    String siteNumber = '',
+    String? photoPath,
+  }) async {
+    final now = DateTime.now();
+    final site = Site(
+      id: _uuid.v4(),
+      ownerId: activeOwnerId,
+      name: name.trim(),
+      siteNumber: siteNumber.trim(),
+      photoPath: photoPath,
+      createdAt: now,
+      updatedAt: now,
+      syncStatus: 1,
+    );
+    await _db.upsertSite(site);
+    await reloadAll();
+    _autoSyncIfReady();
+    return site;
+  }
+
+  Future<void> updateSite(Site site) async {
+    final updated = site.copyWith(
+      name: site.name.trim(),
+      siteNumber: site.siteNumber.trim(),
+      updatedAt: DateTime.now(),
+      syncStatus: 1,
+    );
+    await _db.upsertSite(updated);
+    await reloadAll();
+    _autoSyncIfReady();
+  }
+
+  Future<void> deleteSite(String siteId) async {
+    await _db.softDeleteSite(siteId);
+    await reloadAll();
+    _autoSyncIfReady();
+  }
+
+  SiteStats statsForSite(Site site) {
+    return SiteStats.compute(
+      site: site,
+      workers: _workers,
+      allLogs: _workLogs,
+    );
+  }
+
   // -------------------- Workers CRUD --------------------
 
   Future<Worker> addWorker({
@@ -282,6 +343,7 @@ class AppProvider extends ChangeNotifier {
   Future<WorkLog> saveWorkLog({
     String? id,
     required String workerId,
+    String? siteId,
     required DateTime workDate,
     required DateTime startDateTime,
     DateTime? endDateTime,
@@ -298,10 +360,16 @@ class AppProvider extends ChangeNotifier {
         endDateTime != null ? TimeUtils.truncateToMinute(endDateTime) : null;
     final duration = TimeUtils.calculateDurationMinutes(startTrunc, endTrunc);
 
+    final linkedSite = siteById(siteId);
+    final resolvedLocation = location.trim().isNotEmpty
+        ? location.trim()
+        : (linkedSite?.name ?? '');
+
     final log = WorkLog(
       id: id ?? _uuid.v4(),
       ownerId: activeOwnerId,
       workerId: workerId,
+      siteId: siteId,
       workDate: TimeUtils.dateKey(workDate),
       startDateTime: startTrunc,
       endDateTime: endTrunc,
@@ -309,7 +377,7 @@ class AppProvider extends ChangeNotifier {
       endPeriod: endTrunc != null
           ? (endPeriod ?? TimeUtils.detectPeriodKey(endTrunc.hour, endTrunc.minute))
           : null,
-      location: location.trim(),
+      location: resolvedLocation,
       taskDescription: taskDescription.trim(),
       notes: notes?.trim().isEmpty == true ? null : notes?.trim(),
       durationMinutes: duration,
@@ -396,6 +464,7 @@ class AppProvider extends ChangeNotifier {
     DateTime? from,
     DateTime? to,
     String? workerId,
+    String? siteId,
   }) {
     final fromKey = from != null ? TimeUtils.dateKey(from) : null;
     final toKey = to != null ? TimeUtils.dateKey(to) : null;
@@ -406,6 +475,7 @@ class AppProvider extends ChangeNotifier {
 
     final filteredLogs = _workLogs.where((l) {
       if (workerId != null && l.workerId != workerId) return false;
+      if (siteId != null && l.siteId != siteId) return false;
       if (fromKey != null && l.workDate.compareTo(fromKey) < 0) return false;
       if (toKey != null && l.workDate.compareTo(toKey) > 0) return false;
       return true;

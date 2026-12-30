@@ -1,4 +1,5 @@
 import 'deduction.dart';
+import 'site.dart';
 import 'work_log.dart';
 import 'worker.dart';
 
@@ -142,6 +143,113 @@ class ReportSummary {
       workerSummaries: summaries,
       logs: logs.where((l) => !l.isDeleted).toList(),
       deductions: deductions.where((d) => !d.isDeleted).toList(),
+    );
+  }
+}
+
+class SiteWorkerGroup {
+  final Worker worker;
+  final List<WorkLog> logs;
+  final int totalWorkMinutes;
+  final int activeShiftsCount;
+  final int workDays;
+
+  const SiteWorkerGroup({
+    required this.worker,
+    required this.logs,
+    required this.totalWorkMinutes,
+    required this.activeShiftsCount,
+    required this.workDays,
+  });
+
+  double estimatedEarnings(double fallbackHourlyRate) {
+    final rate = worker.hourlyRate > 0 ? worker.hourlyRate : fallbackHourlyRate;
+    if (rate <= 0 || totalWorkMinutes <= 0) return 0;
+    return (totalWorkMinutes / 60.0) * rate;
+  }
+}
+
+class SiteStats {
+  final Site site;
+  final int workersCount;
+  final int totalWorkDays;
+  final int totalWorkMinutes;
+  final int totalShiftsCount;
+  final int activeShiftsCount;
+  final List<SiteWorkerGroup> workerGroups;
+
+  const SiteStats({
+    required this.site,
+    required this.workersCount,
+    required this.totalWorkDays,
+    required this.totalWorkMinutes,
+    required this.totalShiftsCount,
+    required this.activeShiftsCount,
+    required this.workerGroups,
+  });
+
+  static SiteStats compute({
+    required Site site,
+    required List<Worker> workers,
+    required List<WorkLog> allLogs,
+  }) {
+    final workerById = <String, Worker>{
+      for (final w in workers)
+        if (!w.isDeleted) w.id: w,
+    };
+
+    final grouped = <String, List<WorkLog>>{};
+    final siteDays = <String>{};
+    final seenLogIds = <String>{};
+    int totalMinutes = 0;
+    int totalShifts = 0;
+    int activeShifts = 0;
+
+    for (final log in allLogs) {
+      if (log.isDeleted || log.siteId != site.id) continue;
+      if (!seenLogIds.add(log.id)) continue;
+      if (!workerById.containsKey(log.workerId)) continue;
+
+      grouped.putIfAbsent(log.workerId, () => []).add(log);
+      siteDays.add(log.workDate);
+      totalShifts++;
+      if (log.isActiveShift) {
+        activeShifts++;
+      } else {
+        totalMinutes += log.durationMinutes;
+      }
+    }
+
+    final workerGroups = grouped.entries.map((entry) {
+      final wLogs = entry.value;
+      final wDays = <String>{};
+      int wMin = 0;
+      int wActive = 0;
+      for (final l in wLogs) {
+        wDays.add(l.workDate);
+        if (l.isActiveShift) {
+          wActive++;
+        } else {
+          wMin += l.durationMinutes;
+        }
+      }
+      return SiteWorkerGroup(
+        worker: workerById[entry.key]!,
+        logs: wLogs,
+        totalWorkMinutes: wMin,
+        activeShiftsCount: wActive,
+        workDays: wDays.length,
+      );
+    }).toList();
+
+    return SiteStats(
+      site: site,
+      workersCount: workerGroups.length,
+      totalWorkDays: siteDays.length,
+      totalWorkMinutes: totalMinutes,
+      totalShiftsCount: totalShifts,
+      activeShiftsCount: activeShifts,
+      workerGroups: workerGroups,
     );
   }
 }

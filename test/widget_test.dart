@@ -1,13 +1,26 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:meqat_app/core/localization.dart';
 import 'package:meqat_app/core/time_utils.dart';
 import 'package:meqat_app/models/deduction.dart';
 import 'package:meqat_app/models/report_summary.dart';
+import 'package:meqat_app/models/site.dart';
 import 'package:meqat_app/models/work_log.dart';
 import 'package:meqat_app/models/worker.dart';
 
 void main() {
+  group('Localization & Branding Rules', () {
+    test('Section renamed from العمال to السجل and default example worker is سعيد عوض', () {
+      const ar = AppStrings('ar');
+      expect(ar.navRecords, 'السجل');
+      expect(ar.recordsTitle, 'السجل');
+      expect(ar.workerNameHint, contains('سعيد عوض'));
+      expect(ar.workerNameHint, isNot(contains('عبدالله')));
+      expect(ar.workerNameHint, isNot(contains('مسونوق')));
+    });
+  });
+
   group('TimeUtils — Exact Duration & Midnight Crossing', () {
-    test('Exact user example: 4:15 PM to 12:30 AM = 8h 15m (495 min)', () {
+    test('Exact duration example: 4:15 PM to 12:30 AM = 8h 15m (495 min)', () {
       final workDate = DateTime(2026, 12, 7);
       final start = DateTime(2026, 12, 7, 16, 15);
       final end = TimeUtils.buildEndDateTime(
@@ -82,20 +95,172 @@ void main() {
       );
     });
 
-    test('Formats Arabic weekday labels matching user example', () {
+    test('Formats Arabic weekday labels correctly', () {
       expect(TimeUtils.weekdayLabel(DateTime(2026, 12, 7), isArabic: true), 'يوم الاثنين');
       expect(TimeUtils.weekdayLabel(DateTime(2026, 12, 8), isArabic: true), 'يوم الثلاثاء');
       expect(TimeUtils.weekdayLabel(DateTime(2026, 12, 9), isArabic: true), 'يوم الأربعاء');
     });
   });
 
+  group('Sites Model & Multi-Worker SiteStats Isolation', () {
+    test('Site SQLite & Cloud serialization round-trips cleanly', () {
+      final now = DateTime(2026, 12, 20, 9, 30);
+      final site = Site(
+        id: 's1',
+        ownerId: 'local_guest',
+        name: 'بيت عمي محمد',
+        siteNumber: '101',
+        photoPath: '/data/site_101.jpg',
+        createdAt: now,
+        updatedAt: now,
+        syncStatus: 1,
+      );
+
+      final fromMap = Site.fromMap(site.toMap());
+      expect(fromMap.id, 's1');
+      expect(fromMap.name, 'بيت عمي محمد');
+      expect(fromMap.siteNumber, '101');
+      expect(fromMap.photoPath, '/data/site_101.jpg');
+      expect(fromMap.isDeleted, isFalse);
+
+      final fromCloud = Site.fromCloudJson(
+        site.toCloudJson(),
+        existingPhotoPath: '/local/kept.jpg',
+      );
+      expect(fromCloud.photoPath, '/local/kept.jpg');
+      expect(fromCloud.syncStatus, 0);
+    });
+
+    test('SiteStats groups multiple workers & shifts strictly within their site', () {
+      final now = DateTime(2026, 12, 20);
+      final siteA = Site(
+        id: 'siteA',
+        ownerId: 'local_guest',
+        name: 'بيت عمي محمد',
+        siteNumber: '101',
+        createdAt: now,
+        updatedAt: now,
+      );
+      final w1 = Worker(
+        id: 'w1',
+        ownerId: 'local_guest',
+        name: 'سعيد عوض',
+        hourlyRate: 1000,
+        createdAt: now,
+        updatedAt: now,
+      );
+      final w2 = Worker(
+        id: 'w2',
+        ownerId: 'local_guest',
+        name: 'خالد صالح',
+        hourlyRate: 1200,
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      final logs = [
+        // Two shifts for Saeed at siteA
+        WorkLog(
+          id: 'l1',
+          ownerId: 'local_guest',
+          workerId: 'w1',
+          siteId: 'siteA',
+          workDate: '2026-12-07',
+          startDateTime: DateTime(2026, 12, 7, 16, 15),
+          endDateTime: DateTime(2026, 12, 8, 0, 30),
+          startPeriod: 'afternoon',
+          endPeriod: 'night',
+          durationMinutes: 495,
+          createdAt: now,
+          updatedAt: now,
+        ),
+        WorkLog(
+          id: 'l2',
+          ownerId: 'local_guest',
+          workerId: 'w1',
+          siteId: 'siteA',
+          workDate: '2026-12-08',
+          startDateTime: DateTime(2026, 12, 8, 16, 0),
+          endDateTime: DateTime(2026, 12, 8, 22, 0),
+          startPeriod: 'afternoon',
+          endPeriod: 'night',
+          durationMinutes: 360,
+          createdAt: now,
+          updatedAt: now,
+        ),
+        // One shift for Khalid at siteA (open shift)
+        WorkLog(
+          id: 'l3',
+          ownerId: 'local_guest',
+          workerId: 'w2',
+          siteId: 'siteA',
+          workDate: '2026-12-08',
+          startDateTime: DateTime(2026, 12, 8, 16, 0),
+          startPeriod: 'afternoon',
+          durationMinutes: 0,
+          createdAt: now,
+          updatedAt: now,
+        ),
+        // Shift at a different site (must NOT leak into siteA)
+        WorkLog(
+          id: 'l4',
+          ownerId: 'local_guest',
+          workerId: 'w1',
+          siteId: 'siteB',
+          workDate: '2026-12-09',
+          startDateTime: DateTime(2026, 12, 9, 8, 0),
+          endDateTime: DateTime(2026, 12, 9, 12, 0),
+          startPeriod: 'morning',
+          endPeriod: 'noon',
+          durationMinutes: 240,
+          createdAt: now,
+          updatedAt: now,
+        ),
+        // Legacy v1 shift with null siteId (must NOT leak into siteA)
+        WorkLog(
+          id: 'l5',
+          ownerId: 'local_guest',
+          workerId: 'w1',
+          workDate: '2026-12-06',
+          startDateTime: DateTime(2026, 12, 6, 8, 0),
+          endDateTime: DateTime(2026, 12, 6, 10, 0),
+          startPeriod: 'morning',
+          endPeriod: 'morning',
+          durationMinutes: 120,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      ];
+
+      // Include duplicate log l1 to verify deduplication
+      final stats = SiteStats.compute(
+        site: siteA,
+        workers: [w1, w2],
+        allLogs: [...logs, logs.first],
+      );
+
+      expect(stats.workersCount, 2);
+      expect(stats.totalShiftsCount, 3);
+      expect(stats.activeShiftsCount, 1);
+      expect(stats.totalWorkDays, 2);
+      expect(stats.totalWorkMinutes, 495 + 360);
+
+      final w1Group = stats.workerGroups.firstWhere((g) => g.worker.id == 'w1');
+      expect(w1Group.logs.length, 2);
+      expect(w1Group.totalWorkMinutes, 855);
+      final w2Group = stats.workerGroups.firstWhere((g) => g.worker.id == 'w2');
+      expect(w2Group.activeShiftsCount, 1);
+      expect(w2Group.totalWorkMinutes, 0);
+    });
+  });
+
   group('ReportSummary & WorkerStats — Multi-day & Deduplication', () {
-    test('Aggregates 3 user sample days + deductions and prevents duplicates', () {
+    test('Aggregates 3 sample days + deductions and prevents duplicates', () {
       final now = DateTime(2026, 12, 10);
       final worker = Worker(
         id: 'w1',
         ownerId: 'local_guest',
-        name: 'عبدالله مسونوق',
+        name: 'سعيد عوض',
         hourlyRate: 1000,
         createdAt: now,
         updatedAt: now,
@@ -111,7 +276,7 @@ void main() {
         startPeriod: 'afternoon',
         endPeriod: 'night',
         location: 'غرفة الكهرباء',
-        durationMinutes: 495, // 8h 15m
+        durationMinutes: 495,
         createdAt: now,
         updatedAt: now,
       );
@@ -125,7 +290,7 @@ void main() {
         startPeriod: 'afternoon',
         endPeriod: 'night',
         location: 'بيت عمي محمد – تمديد الألواح',
-        durationMinutes: 450, // 7h 30m
+        durationMinutes: 450,
         createdAt: now,
         updatedAt: now,
       );
@@ -139,7 +304,7 @@ void main() {
         startPeriod: 'afternoon',
         endPeriod: 'night',
         location: 'بيت عمي محمد – تمديد الألواح',
-        durationMinutes: 510, // 8h 30m
+        durationMinutes: 510,
         createdAt: now,
         updatedAt: now,
       );
@@ -170,13 +335,12 @@ void main() {
         ownerId: 'local_guest',
         workerId: 'w1',
         deductionDate: '2026-12-09',
-        durationMinutes: 90, // 1h 30m
+        durationMinutes: 90,
         reason: 'تأخير',
         createdAt: now,
         updatedAt: now,
       );
 
-      // Intentionally duplicate log1 & ded1 to verify duplicate prevention!
       final summary = ReportSummary.build(
         workers: [worker],
         logs: [log1, log1, log2, log3, openShift],
@@ -184,10 +348,10 @@ void main() {
       );
 
       expect(summary.totalWorkers, 1);
-      expect(summary.totalWorkDays, 4); // 4 distinct days including active
-      expect(summary.totalWorkMinutes, 495 + 450 + 510); // 1455 min = 24h 15m
-      expect(summary.totalDeductionMinutes, 120); // 2h
-      expect(summary.netMinutes, 1335); // 22h 15m
+      expect(summary.totalWorkDays, 4);
+      expect(summary.totalWorkMinutes, 495 + 450 + 510);
+      expect(summary.totalDeductionMinutes, 120);
+      expect(summary.netMinutes, 1335);
       expect(
         TimeUtils.formatDuration(summary.netMinutes, isArabic: true),
         '22 ساعة و15 دقيقة',
